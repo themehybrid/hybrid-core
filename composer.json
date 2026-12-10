@@ -45,5 +45,8 @@
 	},
 	"config": {
 		"sort-packages": true
+	},
+	"scripts": {
+		"test": "@composer --working-dir=qa test"
 	}
 }
