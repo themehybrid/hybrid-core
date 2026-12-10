@@ -8,12 +8,14 @@ class DefaultProviders {
     /**
      * The current providers.
      *
-     * @var array
+     * @var array<class-string>
      */
     protected $providers;
 
     /**
      * Create a new default provider collection.
+     *
+     * @param array<class-string>|null $providers
      */
     public function __construct( ?array $providers = null ) {
         $this->providers = $providers ?: [
@@ -26,7 +28,7 @@ class DefaultProviders {
     /**
      * Merge the given providers into the provider collection.
      *
-     * @param array $providers
+     * @param array<class-string> $providers
      *
      * @return static
      */
@@ -39,7 +41,7 @@ class DefaultProviders {
     /**
      * Replace the given providers with other providers.
      *
-     * @param array $replacements
+     * @param array<class-string, class-string> $replacements
      *
      * @return static
      */
@@ -58,13 +60,13 @@ class DefaultProviders {
     /**
      * Disable the given providers.
      *
-     * @param array $providers
+     * @param array<class-string> $providers
      *
      * @return static
      */
     public function except( array $providers ) {
-        return new static( ( new Collection( $this->providers ) )
-            ->reject( fn( $p ) => in_array( $p, $providers ) )
+        return new static(( new Collection($this->providers) )
+            ->diff($providers)
             ->values()
             ->toArray() );
     }
@@ -72,7 +74,7 @@ class DefaultProviders {
     /**
      * Convert the provider collection to an array.
      *
-     * @return array
+     * @return array<class-string>
      */
     public function toArray() {
         return $this->providers;

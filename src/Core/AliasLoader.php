@@ -27,7 +27,7 @@ class AliasLoader {
     /**
      * The singleton instance of the loader.
      *
-     * @var \Hybrid\Core\AliasLoader
+     * @var \Hybrid\Core\AliasLoader|null
      */
     protected static $instance;
 

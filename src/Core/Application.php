@@ -31,6 +31,7 @@ use Hybrid\Tools\Traits\Macroable;
 use Psr\Container\ContainerInterface;
 use RuntimeException;
 use function Hybrid\Filesystem\join_paths;
+use function Hybrid\Tools\enum_value;
 use function Hybrid\Tools\value;
 
 /**
@@ -43,7 +44,7 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
     /**
      * The Hybrid Core framework version.
      */
-    const VERSION = '7.0.6';
+    const VERSION = '8.0.0';
 
     /**
      * The base path for the Hybrid Core installation.
@@ -181,7 +182,7 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
     /**
      * The application namespace.
      *
-     * @var string
+     * @var string|null
      */
     protected $namespace;
 
@@ -198,6 +199,13 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
      * @var array<string>
      */
     protected $absoluteCachePathPrefixes = [ '/', '\\' ];
+
+    /**
+     * The application builder class.
+     *
+     * @var class-string<Configuration\ApplicationBuilder>
+     */
+    protected static string $applicationBuilder = Configuration\ApplicationBuilder::class;
 
     /**
      * The bootstrap classes for the application.
@@ -255,7 +263,7 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
             default => static::inferBasePath(),
         };
 
-        return ( new Configuration\ApplicationBuilder( new static( $basePath ) ) )
+        return ( new static::$applicationBuilder( new static( $basePath ) ) )
             ->withEvents()
             ->withProviders();
     }
@@ -684,15 +692,15 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
     /**
      * Get or check the current application environment.
      *
-     * @param string|array ...$environments
+     * @param \UnitEnum|string|array ...$environments
      *
      * @return string|bool
      */
     public function environment( ...$environments ) {
-        if ( count( $environments ) > 0 ) {
-            $patterns = is_array( $environments[0] ) ? $environments[0] : $environments;
+        if ( $environments !== [] ) {
+            $patterns = is_array($environments[0]) ? $environments[0] : $environments;
 
-            return Str::is( $patterns, $this['env'] );
+            return Str::is(array_map(enum_value(...), $patterns), $this['env']);
         }
 
         return $this['env'];

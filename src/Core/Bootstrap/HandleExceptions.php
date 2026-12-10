@@ -24,7 +24,7 @@ class HandleExceptions {
     /**
      * The application instance.
      *
-     * @var \Hybrid\Contracts\Core\Application
+     * @var \Hybrid\Contracts\Core\Application|null
      */
     protected static $app;
 
@@ -61,7 +61,7 @@ class HandleExceptions {
      * @param string $file
      * @param int    $line
      *
-     * @return void
+     * @return false|void
      *
      * @throws \ErrorException
      */
@@ -69,7 +69,9 @@ class HandleExceptions {
         if ( $this->isDeprecation( $level ) ) {
             $this->handleDeprecationError( $message, $file, $line, $level );
         } elseif ( error_reporting() & $level ) {
-            throw new ErrorException( $message, 0, $level, $file, $line );
+            throw new ErrorException($message, 0, $level, $file, $line);
+        } else {
+            return false;
         }
     }
 
@@ -88,25 +90,31 @@ class HandleExceptions {
             return;
         }
 
-        try {
-            $logger = static::$app->make( LogManager::class );
-        } catch ( Throwable ) {
+        if ( ! static::$app->bound('config') ) {
             return;
         }
 
-        $this->ensureDeprecationLoggerIsConfigured();
+        try {
+            $logger = static::$app->make(LogManager::class);
 
-        $options = static::$app['config']->get( 'logging.deprecations' ) ?? [];
+            $this->ensureDeprecationLoggerIsConfigured();
 
-        with( $logger->channel( 'deprecations' ), function ( $log ) use ( $message, $file, $line, $level, $options ) {
-            if ( $options['trace'] ?? false ) {
-                $log->warning( (string) new ErrorException( $message, 0, $level, $file, $line ) );
-            } else {
-                $log->warning( sprintf( '%s in %s on line %s',
-                    $message, $file, $line
-                ) );
-            }
-        } );
+            $options = static::$app['config']->get('logging.deprecations') ?? [];
+
+            with($logger->channel('deprecations'), function ( $log ) use ( $message, $file, $line, $level, $options ) {
+                if ( $options['trace'] ?? false ) {
+                    $log->warning($message, [
+                        'exception' => new ErrorException($message, 0, $level, $file, $line),
+                    ]);
+                } else {
+                    $log->warning(sprintf('%s in %s on line %s',
+                        $message, $file, $line
+                    ));
+                }
+            });
+        } catch ( Throwable ) {
+            return;
+        }
     }
 
     /**
@@ -115,7 +123,8 @@ class HandleExceptions {
      * @return bool
      */
     protected function shouldIgnoreDeprecationErrors() {
-        return ! class_exists( LogManager::class )
+        return ! class_exists(LogManager::class)
+            || is_null(static::$app)
             || ! static::$app->hasBeenBootstrapped()
             || ( static::$app->runningUnitTests() && ! Env::get( 'LOG_DEPRECATIONS_WHILE_TESTING' ) );
     }

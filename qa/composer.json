@@ -6,7 +6,7 @@
 	"require-dev": {
 		"alvarodelera/pest-wp-plugin": "^2.0",
 		"pestphp/pest": "^5.0",
-		"themehybrid/hybrid-core": "7.0.x-dev"
+		"themehybrid/hybrid-core": "8.0.x-dev"
 	},
 	"autoload-dev": {
 		"psr-4": {

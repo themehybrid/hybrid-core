@@ -71,7 +71,7 @@ class ApplicationBuilder {
     /**
      * Register and configure the application's exception handler.
      *
-     * @param callable|null $using
+     * @param (callable(\Hybrid\Core\Configuration\Exceptions): mixed)|null $using
      *
      * @return $this
      */
