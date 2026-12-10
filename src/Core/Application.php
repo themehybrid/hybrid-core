@@ -224,7 +224,6 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
         LoadEnvironmentVariables::class,
         LoadConfiguration::class,
         GenerateStorageStructures::class,
-        // HandleExceptions::class,
         RegisterFacades::class,
         RegisterProviders::class,
         BootProviders::class,

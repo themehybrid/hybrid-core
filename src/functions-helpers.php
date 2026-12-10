@@ -202,6 +202,13 @@ if ( ! function_exists( __NAMESPACE__ . '\\report' ) ) {
             $exception = new \Exception( $exception );
         }
 
+        // Without withExceptions() no handler is bound; log the way WordPress would.
+        if ( ! app()->bound( \Hybrid\Contracts\Debug\ExceptionHandler::class ) ) {
+            error_log( (string) $exception );
+
+            return;
+        }
+
         app( \Hybrid\Contracts\Debug\ExceptionHandler::class )->report( $exception );
     }
 }

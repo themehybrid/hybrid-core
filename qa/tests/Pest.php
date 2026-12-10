@@ -18,4 +18,17 @@ if ( ! function_exists( 'hybrid_core_temp_dir' ) ) {
 uses()->beforeEach( function () {
     $this->basePath    = hybrid_core_temp_dir( 'base' );
     $this->storagePath = hybrid_core_temp_dir( 'storage' );
+} )->afterEach( function () {
+    // withExceptions() registers HandleExceptions with PHP; drop it so the
+    // next test starts with the handlers it had before.
+    while ( true ) {
+        $current = set_exception_handler( null );
+        restore_exception_handler();
+
+        if ( ! is_array( $current ) || ! $current[0] instanceof \Hybrid\Core\Bootstrap\HandleExceptions ) {
+            break;
+        }
+
+        restore_exception_handler();
+    }
 } )->in( 'Unit' );
