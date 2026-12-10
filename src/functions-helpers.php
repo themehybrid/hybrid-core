@@ -191,6 +191,60 @@ if ( ! function_exists( __NAMESPACE__ . '\\resolve' ) ) {
     }
 }
 
+if ( ! function_exists( __NAMESPACE__ . '\\report' ) ) {
+    /**
+     * Report an exception to the bound exception handler.
+     *
+     * @param \Throwable|string $exception
+     */
+    function report( $exception ): void {
+        if ( is_string( $exception ) ) {
+            $exception = new \Exception( $exception );
+        }
+
+        app( \Hybrid\Contracts\Debug\ExceptionHandler::class )->report( $exception );
+    }
+}
+
+if ( ! function_exists( __NAMESPACE__ . '\\rescue' ) ) {
+    /**
+     * Catch a potential exception and return a default value.
+     *
+     * @template TValue
+     * @template TFallback
+     *
+     * @param callable(): TValue                          $callback
+     * @param (callable(\Throwable): TFallback)|TFallback $rescue
+     * @param bool|callable(\Throwable): bool             $report
+     *
+     * @return TValue|TFallback
+     */
+    function rescue( callable $callback, $rescue = null, $report = true ) {
+        try {
+            return $callback();
+        } catch ( \Throwable $e ) {
+            if ( \Hybrid\Tools\value( $report, $e ) ) {
+                report( $e );
+            }
+
+            return \Hybrid\Tools\value( $rescue, $e );
+        }
+    }
+}
+
+if ( ! function_exists( __NAMESPACE__ . '\\database_path' ) ) {
+    /**
+     * Get the path to the database folder.
+     *
+     * @param string $path
+     *
+     * @return string
+     */
+    function database_path( $path = '' ) {
+        return app()->databasePath( $path );
+    }
+}
+
 if ( ! function_exists( __NAMESPACE__ . '\\resource_path' ) ) {
     /**
      * Get the path to the resources folder.

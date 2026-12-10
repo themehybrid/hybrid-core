@@ -3,6 +3,7 @@
 namespace Hybrid\Core;
 
 use Closure;
+use function Hybrid\Tools\head;
 
 class EnvironmentDetector {
     /**

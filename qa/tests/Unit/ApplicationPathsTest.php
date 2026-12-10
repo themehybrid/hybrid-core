@@ -48,3 +48,30 @@ it( 'lets HYBRID_CORE_SERVICES_CACHE override the storage default', function () 
         unset( $_ENV['HYBRID_CORE_SERVICES_CACHE'] );
     }
 } );
+
+it( 'getNamespace() reads the PSR-4 namespace of the app folder from composer.json', function () {
+    mkdir( $this->basePath . '/app' );
+    file_put_contents( $this->basePath . '/composer.json', json_encode( [ 'autoload' => [ 'psr-4' => [ 'Theme\\' => 'app/' ] ] ] ) );
+
+    $app = Application::configure( $this->basePath )->withStoragePath( $this->storagePath )->create();
+
+    expect( $app->getNamespace() )->toBe( 'Theme\\' );
+} );
+
+it( 'getNamespace() throws without a warning when there is no composer.json', function () {
+    $app = new Application( $this->basePath );
+
+    expect( fn() => $app->getNamespace() )->toThrow( RuntimeException::class, 'Unable to detect application namespace.' );
+} );
+
+it( 'databasePath() defaults to <base>/database and useDatabasePath() changes it', function () {
+    $app = new Application( $this->basePath );
+
+    expect( $app->databasePath( 'migrations' ) )->toBe( $this->basePath . DIRECTORY_SEPARATOR . 'database' . DIRECTORY_SEPARATOR . 'migrations' )
+        ->and( $app['path.database'] )->toBe( $this->basePath . DIRECTORY_SEPARATOR . 'database' );
+
+    $app->useDatabasePath( $this->storagePath );
+
+    expect( $app->databasePath() )->toBe( $this->storagePath )
+        ->and( \Hybrid\database_path() )->toBe( $this->storagePath );
+} );

@@ -31,6 +31,7 @@ use InvalidArgumentException;
 use Psr\Container\ContainerInterface;
 use RuntimeException;
 use function Hybrid\Filesystem\join_paths;
+use function Hybrid\Tools\data_get;
 use function Hybrid\Tools\enum_value;
 use function Hybrid\Tools\value;
 
@@ -157,6 +158,13 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
      * @var string
      */
     protected $resourcesPath;
+
+    /**
+     * The custom database path defined by the developer.
+     *
+     * @var string
+     */
+    protected $databasePath;
 
     /**
      * The custom environment path defined by the developer.
@@ -404,6 +412,7 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
         $this->instance( 'path.public', $this->publicPath() );
         $this->instance( 'path.resources', $this->resourcePath() );
         $this->instance( 'path.storage', $this->storagePath() );
+        $this->instance( 'path.database', $this->databasePath() );
 
         $this->useBootstrapPath( value( fn() => is_dir( $directory = $this->basePath( '.hybrid-core' ) )
                 ? $directory
@@ -590,6 +599,32 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
         $this->resourcesPath = $path;
 
         $this->instance( 'path.resources', $path );
+
+        return $this;
+    }
+
+    /**
+     * Get the path to the database directory (migrations, seeders, factories).
+     *
+     * @param string $path
+     *
+     * @return string
+     */
+    public function databasePath( $path = '' ) {
+        return $this->joinPaths( $this->databasePath ?: $this->basePath( 'database' ), $path );
+    }
+
+    /**
+     * Set the database directory.
+     *
+     * @param string $path
+     *
+     * @return $this
+     */
+    public function useDatabasePath( $path ) {
+        $this->databasePath = $path;
+
+        $this->instance( 'path.database', $path );
 
         return $this;
     }
@@ -1531,7 +1566,9 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
             return $this->namespace;
         }
 
-        $composer = json_decode( file_get_contents( $this->basePath( 'composer.json' ) ), true );
+        // Themes and plugins often ship without a composer.json.
+        $file     = $this->basePath( 'composer.json' );
+        $composer = is_file( $file ) ? json_decode( file_get_contents( $file ), true ) : [];
 
         foreach ( (array) data_get( $composer, 'autoload.psr-4' ) as $namespace => $path ) {
             foreach ( (array) $path as $pathChoice ) {

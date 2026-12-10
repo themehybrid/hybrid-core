@@ -2,6 +2,9 @@
 
 namespace Hybrid\Core;
 
+use function Hybrid\storage_path;
+use function Hybrid\Tools\class_basename;
+
 class AliasLoader {
     /**
      * The array of class aliases.

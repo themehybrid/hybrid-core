@@ -5,6 +5,7 @@ namespace Hybrid\Core;
 use Closure;
 use Hybrid\Contracts\Core\CachesConfiguration;
 use Hybrid\Contracts\Core\DeferrableProvider;
+use function Hybrid\app;
 
 /**
  * @property array<string, string> $bindings All of the container bindings that should be registered.
