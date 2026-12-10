@@ -3,7 +3,6 @@
 namespace Hybrid\Core;
 
 use Closure;
-use Composer\Autoload\ClassLoader;
 use Hybrid\Container\Container;
 use Hybrid\Contracts\Bootable;
 use Hybrid\Contracts\Core\Application as ApplicationContract;
@@ -28,6 +27,7 @@ use Hybrid\Tools\Config\Repository;
 use Hybrid\Tools\Env;
 use Hybrid\Tools\Str;
 use Hybrid\Tools\Traits\Macroable;
+use InvalidArgumentException;
 use Psr\Container\ContainerInterface;
 use RuntimeException;
 use function Hybrid\Filesystem\join_paths;
@@ -225,29 +225,23 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
     /**
      * Create a new Hybrid Core application instance.
      *
+     * Builds the container only. Call bootstrap() to load config, register
+     * and boot providers.
+     *
      * @param string|null $basePath
+     *
+     * @throws \InvalidArgumentException When no base path is given.
      */
-    public function __construct( $basePath = null, $bootstrap = true ) {
-        if ( ! $basePath && defined( 'WP_CONTENT_DIR' ) ) {
-            $basePath = WP_CONTENT_DIR . '/hybrid-core';
+    public function __construct( ?string $basePath = null ) {
+        if ( null === $basePath || '' === $basePath ) {
+            throw new InvalidArgumentException( 'Hybrid Core needs a base path. Pass it to new Application( $path ) or Application::configure( $path ).' );
         }
 
-        if ( $basePath ) {
-            $this->setBasePath( $basePath );
-        }
+        $this->setBasePath( $basePath );
 
         $this->registerBaseBindings();
         $this->registerBaseServiceProviders();
         $this->registerCoreContainerAliases();
-
-        /*
-         * These bootstrappers load configuration, detect the application environment,
-         * and perform other tasks that need to be done before the boot().
-         * Typically, these classes handle internal Hybrid Core configuration that you do not need to worry about.
-         */
-        if ( $bootstrap ) {
-            $this->bootstrap();
-        }
     }
 
     /**
@@ -269,19 +263,15 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
     }
 
     /**
-     * Infer the application's base directory from the environment.
+     * Get the base directory from HYBRID_CORE_BASE_PATH, or null when it is not set.
      *
-     * @return string
+     * Composer loaders are not consulted: in WordPress the first registered
+     * loader belongs to whichever plugin or theme loaded first.
+     *
+     * @return string|null
      */
     public static function inferBasePath() {
-        return match ( true ) {
-            isset( $_ENV['HYBRID_CORE_BASE_PATH'] ) => $_ENV['HYBRID_CORE_BASE_PATH'],
-            isset( $_SERVER['HYBRID_CORE_BASE_PATH'] ) => $_SERVER['HYBRID_CORE_BASE_PATH'],
-            default => dirname( array_values( array_filter(
-                array_keys( ClassLoader::getRegisteredLoaders() ),
-                fn( $path ) => ! str_starts_with( $path, 'phar://' )
-            ) )[0] ),
-        };
+        return $_ENV['HYBRID_CORE_BASE_PATH'] ?? $_SERVER['HYBRID_CORE_BASE_PATH'] ?? null;
     }
 
     /**
@@ -1065,6 +1055,10 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
             return;
         }
 
+        if ( ! $this->hasBeenBootstrapped() ) {
+            throw new RuntimeException( 'Call bootstrap() before boot(); it loads config and registers providers.' );
+        }
+
         // Once the application has booted we will also fire some "booted" callbacks
         // for any listeners that need to do work after this initial booting gets
         // finished. This is useful when ordering the boot-up processes we run.
@@ -1257,7 +1251,7 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
      */
     protected function normalizeCachePath( $key, $default ) {
         if ( is_null( $env = Env::get( $key ) ) ) {
-            return $this->bootstrapPath( $default );
+            return $this->storagePath( $default );
         }
 
         return Str::startsWith( $env, $this->absoluteCachePathPrefixes )

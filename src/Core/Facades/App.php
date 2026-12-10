@@ -6,7 +6,7 @@ namespace Hybrid\Core\Facades;
  * @see \Hybrid\Contracts\Core\Application
  *
  * @method static \Hybrid\Core\Configuration\ApplicationBuilder configure(string|null $basePath = null)
- * @method static string inferBasePath()
+ * @method static string|null inferBasePath()
  * @method static string version()
  * @method static void bootstrapWith(string[] $bootstrappers)
  * @method static void afterLoadingEnvironment(\Closure $callback)

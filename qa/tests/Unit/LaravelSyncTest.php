@@ -53,7 +53,7 @@ it( 'throws on a circular alias instead of recursing forever', function () {
 } );
 
 it( 'matches the environment against an enum', function () {
-    $app = new Application( $this->basePath, false );
+    $app = new Application( $this->basePath );
     $app['env'] = 'local';
 
     expect( $app->environment( QaSyncEnv::Local ) )->toBeTrue();

@@ -92,6 +92,32 @@ class ApplicationBuilder {
     }
 
     /**
+     * Set the folder configuration files are loaded from.
+     *
+     * @param string $path
+     *
+     * @return $this
+     */
+    public function withConfigPath( string $path ) {
+        $this->app->useConfigPath( $path );
+
+        return $this;
+    }
+
+    /**
+     * Set the storage folder; cache files go in its cache/ subfolder.
+     *
+     * @param string $path
+     *
+     * @return $this
+     */
+    public function withStoragePath( string $path ) {
+        $this->app->useStoragePath( $path );
+
+        return $this;
+    }
+
+    /**
      * Register an array of container bindings to be bound when the application is booting.
      *
      * @param array $bindings
