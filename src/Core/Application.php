@@ -153,6 +153,13 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
     protected $storagePath;
 
     /**
+     * The writable storage folder, once resolved: a path, or false for none.
+     *
+     * @var string|false|null
+     */
+    protected $writableStoragePath = null;
+
+    /**
      * The custom resources path defined by the developer.
      *
      * @var string
@@ -222,8 +229,9 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
      */
     protected $bootstrappers = [
         LoadEnvironmentVariables::class,
-        LoadConfiguration::class,
+        // Before config: a theme switch must delete cache/config.php before it is read.
         GenerateStorageStructures::class,
+        LoadConfiguration::class,
         RegisterFacades::class,
         RegisterProviders::class,
         BootProviders::class,
@@ -558,7 +566,7 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
             return $this->joinPaths( $this->storagePath ?: $_SERVER['HYBRID_CORE_STORAGE_PATH'], $path );
         }
 
-        return $this->joinPaths( $this->storagePath ?: $this->basePath( 'storage' ), $path );
+        return $this->joinPaths( $this->storagePath ?: $this->defaultStoragePath(), $path );
     }
 
     /**
@@ -569,11 +577,78 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
      * @return $this
      */
     public function useStoragePath( $path ) {
-        $this->storagePath = $path;
+        $this->storagePath         = $path;
+        $this->writableStoragePath = null;
 
         $this->instance( 'path.storage', $path );
 
         return $this;
+    }
+
+    /**
+     * Get the storage folder when Hybrid Core can write to it, else null.
+     *
+     * Writers skip their file when this is null; cache manifests then stay in
+     * memory for the request. Checks the file system once per instance and
+     * creates nothing.
+     */
+    public function writableStoragePath(): ?string {
+        if ( null !== $this->writableStoragePath ) {
+            return $this->writableStoragePath ?: null;
+        }
+
+        $storage = $this->storagePath();
+
+        $this->writableStoragePath = $this->isWritablePath( $storage ) ? $storage : false;
+
+        return $this->writableStoragePath ?: null;
+    }
+
+    /**
+     * Get the storage folder used when none is set.
+     *
+     * Runtime files go to wp-content/cache/hybrid-core/<project folder>: the
+     * project folder is often read-only and an update replaces it.
+     */
+    protected function defaultStoragePath(): string {
+        if ( ! defined( 'WP_CONTENT_DIR' ) ) {
+            return $this->basePath( 'storage' );
+        }
+
+        // themes/ or plugins/ keeps a theme and a plugin with the same folder name apart.
+        $base = str_replace( '\\', '/', $this->basePath() );
+        $type = '';
+
+        foreach ( [
+            'themes/'  => function_exists( 'get_theme_root' ) ? get_theme_root() : null,
+            'plugins/' => defined( 'WP_PLUGIN_DIR' ) ? WP_PLUGIN_DIR : null,
+        ] as $prefix => $root ) {
+            if ( $root && str_starts_with( $base, rtrim( str_replace( '\\', '/', $root ), '/' ) . '/' ) ) {
+                $type = $prefix;
+                break;
+            }
+        }
+
+        return $this->joinPaths( WP_CONTENT_DIR, 'cache/hybrid-core/' . $type . basename( $this->basePath() ) );
+    }
+
+    /**
+     * Determine if a folder is writable, or could be created by a writable parent.
+     *
+     * @param string $path
+     */
+    protected function isWritablePath( string $path ): bool {
+        while ( ! file_exists( $path ) ) {
+            $parent = dirname( $path );
+
+            if ( $parent === $path ) {
+                return false;
+            }
+
+            $path = $parent;
+        }
+
+        return is_dir( $path ) && is_writable( $path );
     }
 
     /**
@@ -1285,7 +1360,9 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
      */
     protected function normalizeCachePath( $key, $default ) {
         if ( is_null( $env = Env::get( $key ) ) ) {
-            return $this->storagePath( $default );
+            $root = $this->writableStoragePath();
+
+            return null === $root ? $this->storagePath( $default ) : $this->joinPaths( $root, $default );
         }
 
         return Str::startsWith( $env, $this->absoluteCachePathPrefixes )

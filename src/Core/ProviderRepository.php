@@ -2,7 +2,6 @@
 
 namespace Hybrid\Core;
 
-use Exception;
 use Hybrid\Contracts\Core\Application as ApplicationContract;
 use Hybrid\Filesystem\Filesystem;
 
@@ -180,17 +179,14 @@ class ProviderRepository {
      * @param array $manifest
      *
      * @return array
-     *
-     * @throws \Exception
      */
     public function writeManifest( $manifest ) {
-        if ( ! is_writable( $dirname = dirname( $this->manifestPath ) ) ) {
-            throw new Exception( "The {$dirname} directory must be present and writable." );
+        // No writable folder: keep the manifest for this request only.
+        if ( is_writable( dirname( $this->manifestPath ) ) ) {
+            $this->files->replace(
+                $this->manifestPath, '<?php return ' . var_export( $manifest, true ) . ';'
+            );
         }
-
-        $this->files->replace(
-            $this->manifestPath, '<?php return ' . var_export( $manifest, true ) . ';'
-        );
 
         return array_merge( [ 'when' => [] ], $manifest );
     }

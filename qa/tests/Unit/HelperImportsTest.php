@@ -30,7 +30,7 @@ it( 'looks up the bootstrap providers file when no path is given', function () {
 
 it( 'finds a cached real-time facade class under storage', function () {
     Application::configure( $this->basePath )->withStoragePath( $this->storagePath )->create();
-    $cached = $this->storagePath . '/framework/cache/facade-' . sha1( 'Facades\Theme\Mailer' ) . '.php';
+    $cached = $this->storagePath . '/cache/facade-' . sha1( 'Facades\Theme\Mailer' ) . '.php';
     mkdir( dirname( $cached ), 0777, true );
     file_put_contents( $cached, '<?php' );
 
@@ -41,7 +41,7 @@ it( 'finds a cached real-time facade class under storage', function () {
 
 it( 'creates and loads a real-time facade', function () {
     $app = Application::configure( $this->basePath )->withStoragePath( $this->storagePath )->create();
-    mkdir( $this->storagePath . '/framework/cache', 0777, true );
+    mkdir( $this->storagePath . '/cache', 0777, true );
     Facade::setFacadeApplication( $app );
 
     AliasLoader::getInstance()->load( 'Facades\Hybrid\Filesystem\Filesystem' );

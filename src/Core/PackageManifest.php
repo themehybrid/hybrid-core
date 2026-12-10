@@ -2,7 +2,6 @@
 
 namespace Hybrid\Core;
 
-use Exception;
 use Hybrid\Filesystem\Filesystem;
 use Hybrid\Tools\Collection;
 use Hybrid\Tools\Env;
@@ -125,6 +124,10 @@ class PackageManifest {
 
         if ( ! is_file( $this->manifestPath ) ) {
             $this->build();
+
+            if ( ! is_null( $this->manifest ) ) {
+                return $this->manifest;
+            }
         }
 
         return $this->manifest = is_file( $this->manifestPath )
@@ -189,12 +192,13 @@ class PackageManifest {
      * @param array $manifest
      *
      * @return void
-     *
-     * @throws \Exception
      */
     protected function write( array $manifest ) {
-        if ( ! is_writable( $dirname = dirname( $this->manifestPath ) ) ) {
-            throw new Exception( "The {$dirname} directory must be present and writable." );
+        // No writable folder: keep the manifest for this request only.
+        if ( ! is_writable( dirname( $this->manifestPath ) ) ) {
+            $this->manifest = $manifest;
+
+            return;
         }
 
         $this->files->replace(

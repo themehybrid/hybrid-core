@@ -14,6 +14,17 @@ if ( ! function_exists( 'hybrid_core_temp_dir' ) ) {
     }
 }
 
+/**
+ * A storage path that can never be created: its parent is a file. The folder
+ * name is unique, so tests never share it.
+ */
+function unwritable_storage_path(): string {
+    $file = hybrid_core_temp_dir( 'blocker' ) . '/not-a-folder';
+    file_put_contents( $file, 'x' );
+
+    return $file . '/storage-' . bin2hex( random_bytes( 4 ) );
+}
+
 // NOT a static closure: Pest binds these closures to the TestCase instance.
 uses()->beforeEach( function () {
     $this->basePath    = hybrid_core_temp_dir( 'base' );
