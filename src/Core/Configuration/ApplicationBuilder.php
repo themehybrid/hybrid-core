@@ -6,7 +6,7 @@ use Hybrid\Core\Application;
 use Hybrid\Core\Bootstrap\HandleExceptions;
 use Hybrid\Core\Bootstrap\LoadConfiguration;
 use Hybrid\Core\Bootstrap\RegisterProviders;
-use Hybrid\Events\EventServiceProvider as AppEventServiceProvider;
+use Hybrid\Events\Discovery\EventServiceProvider as AppEventServiceProvider;
 
 class ApplicationBuilder {
     /**

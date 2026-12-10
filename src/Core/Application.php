@@ -272,8 +272,8 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
             default => static::inferBasePath(),
         };
 
+        // Event discovery stays off until the theme or plugin calls withEvents().
         return ( new static::$applicationBuilder( new static( $basePath ) ) )
-            ->withEvents()
             ->withProviders();
     }
 
