@@ -17,8 +17,6 @@
 namespace Hybrid;
 
 use Hybrid\Container\Container;
-use Hybrid\Core\Mix;
-use Hybrid\Tools\HtmlString;
 
 if ( ! function_exists( __NAMESPACE__ . '\\app' ) ) {
     /**
@@ -146,20 +144,6 @@ if ( ! function_exists( __NAMESPACE__ . '\\config_path' ) ) {
      */
     function config_path( $path = '' ): string {
         return app()->configPath( $path );
-    }
-}
-
-if ( ! function_exists( __NAMESPACE__ . '\\mix' ) ) {
-    /**
-     * Get the path to a versioned Mix file.
-     *
-     * @param string $path
-     * @param string $manifestDirectory
-     *
-     * @throws \Exception
-     */
-    function mix( $path, $manifestDirectory = '' ): HtmlString|string {
-        return app( Mix::class )( ...func_get_args() );
     }
 }
 

@@ -48,3 +48,14 @@ it( 'creates and loads a real-time facade', function () {
 
     expect( \Facades\Hybrid\Filesystem\Filesystem::exists( __FILE__ ) )->toBeTrue();
 } );
+
+it( 'ships no Laravel Mix support', function () {
+    expect( function_exists( 'Hybrid\mix' ) )->toBeFalse()
+        ->and( class_exists( 'Hybrid\Core\Mix' ) )->toBeFalse();
+} );
+
+it( 'ships no maintenance mode, since WordPress core handles it', function () {
+    expect( method_exists( Application::class, 'maintenanceMode' ) )->toBeFalse()
+        ->and( method_exists( Application::class, 'isDownForMaintenance' ) )->toBeFalse()
+        ->and( method_exists( \Hybrid\Contracts\Core\Application::class, 'isDownForMaintenance' ) )->toBeFalse();
+} );

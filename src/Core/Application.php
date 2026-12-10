@@ -8,7 +8,6 @@ use Hybrid\Contracts\Bootable;
 use Hybrid\Contracts\Core\Application as ApplicationContract;
 use Hybrid\Contracts\Core\CachesConfiguration;
 use Hybrid\Contracts\Filesystem\Factory;
-use Hybrid\Contracts\MaintenanceMode as MaintenanceModeContract;
 use Hybrid\Core\Bootstrap\BootProviders;
 use Hybrid\Core\Bootstrap\GenerateStorageStructures;
 use Hybrid\Core\Bootstrap\LoadConfiguration;
@@ -309,7 +308,6 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
         $this->instance( 'app', $this );
 
         $this->instance( Container::class, $this );
-        $this->singleton( Mix::class );
 
         $this->singleton( PackageManifest::class, fn() => new PackageManifest(
             new Filesystem, $this->basePath(), $this->getCachedPackagesPath()
@@ -1381,24 +1379,6 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
         $this->absoluteCachePathPrefixes[] = $prefix;
 
         return $this;
-    }
-
-    /**
-     * Get an instance of the maintenance mode manager implementation.
-     *
-     * @return \Hybrid\Contracts\MaintenanceMode
-     */
-    public function maintenanceMode() {
-        return $this->make( MaintenanceModeContract::class );
-    }
-
-    /**
-     * Determine if the application is currently down for maintenance.
-     *
-     * @return bool
-     */
-    public function isDownForMaintenance() {
-        return $this->maintenanceMode()->active();
     }
 
     /**

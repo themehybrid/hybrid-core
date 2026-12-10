@@ -97,20 +97,6 @@ interface Application extends Container {
     public function hasDebugModeEnabled();
 
     /**
-     * Get an instance of the maintenance mode manager implementation.
-     *
-     * @return \Hybrid\Contracts\MaintenanceMode
-     */
-    public function maintenanceMode();
-
-    /**
-     * Determine if the application is currently down for maintenance.
-     *
-     * @return bool
-     */
-    public function isDownForMaintenance();
-
-    /**
      * Register all of the configured providers.
      *
      * @return void
