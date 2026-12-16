@@ -9,6 +9,7 @@ The framework simplifies many of the complexities of WordPress development and h
 ## Requirements
 
 * PHP 8.3+
+* WordPress 7.2+
 * Composer 2.0+
 
 ## Donations

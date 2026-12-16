@@ -2,7 +2,7 @@
 
 You can see the changes made via the [commit log](https://github.com/themehybrid/hybrid-core/commits/master) for the latest release.
 
-## [8.0.0] - unreleased
+## [8.0.0-alpha.1] - unreleased
 
 ### Breaking
 
@@ -10,6 +10,11 @@ You can see the changes made via the [commit log](https://github.com/themehybrid
   - **You'll notice:** Composer refuses to install on PHP 8.2.
   - **Fix:** run PHP 8.3 or newer.
   - **Why:** Laravel 13, which this release tracks, requires PHP 8.3.
+- **WordPress 7.2 is the minimum version.**
+  - **You'll notice:** nothing changes on 7.2. Older versions are no longer
+    tested.
+  - **Fix:** update WordPress to 7.2 or newer.
+  - **Why:** the Hybrid packages now test on WordPress 7.2 only.
 - **A nullable class parameter with a default is no longer built when the
   class is not bound.**
   - **You'll notice:** `$app->call( fn( ?Foo $foo = null ) => ... )` now
