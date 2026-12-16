@@ -44,7 +44,7 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
     /**
      * The Hybrid Core framework version.
      */
-    const VERSION = '8.0.0';
+    const VERSION = '8.0.0-alpha.1';
 
     /**
      * The base path for the Hybrid Core installation.

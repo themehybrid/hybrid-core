@@ -15,8 +15,8 @@ enum QaSyncEnv: string {
     case Local = 'local';
 }
 
-it( 'reports Hybrid Core 8.0.0', function () {
-    expect( Application::VERSION )->toBe( '8.0.0' );
+it( 'reports Hybrid Core 8.0.0-alpha.1', function () {
+    expect( Application::VERSION )->toBe( '8.0.0-alpha.1' );
 } );
 
 it( 'passes a nullable default instead of building an unbound class', function () {
