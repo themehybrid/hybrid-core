@@ -3,14 +3,21 @@
 namespace Hybrid\Core\Configuration;
 
 use Hybrid\Core\Application;
+use Hybrid\Core\Bootstrap\HandleExceptions;
+use Hybrid\Core\Bootstrap\LoadConfiguration;
 use Hybrid\Core\Bootstrap\RegisterProviders;
-use Hybrid\Events\EventServiceProvider as AppEventServiceProvider;
+use Hybrid\Events\Discovery\EventServiceProvider as AppEventServiceProvider;
 
 class ApplicationBuilder {
     /**
      * The service provider that are marked for registration.
      */
     protected array $pendingProviders = [];
+
+    /**
+     * Whether withExceptions() has already added the HandleExceptions boot step.
+     */
+    protected bool $exceptionsBooted = false;
 
     /**
      * The Folio / page middleware that have been defined by the user.
@@ -71,7 +78,10 @@ class ApplicationBuilder {
     /**
      * Register and configure the application's exception handler.
      *
-     * @param callable|null $using
+     * Error handling is off until this is called. It then reports the
+     * project's own uncaught errors and hands them on to WordPress.
+     *
+     * @param (callable(\Hybrid\Core\Configuration\Exceptions): mixed)|null $using
      *
      * @return $this
      */
@@ -87,6 +97,42 @@ class ApplicationBuilder {
                 fn( $handler ) => $using( new Exceptions( $handler ) )
             );
         }
+
+        if ( ! $this->exceptionsBooted ) {
+            $this->exceptionsBooted = true;
+
+            $boot = fn( $app ) => $app->make( HandleExceptions::class )->bootstrap( $app );
+
+            $this->app->hasBeenBootstrapped()
+                ? $boot( $this->app )
+                : $this->app->afterBootstrapping( LoadConfiguration::class, $boot );
+        }
+
+        return $this;
+    }
+
+    /**
+     * Set the folder configuration files are loaded from.
+     *
+     * @param string $path
+     *
+     * @return $this
+     */
+    public function withConfigPath( string $path ) {
+        $this->app->useConfigPath( $path );
+
+        return $this;
+    }
+
+    /**
+     * Set the storage folder; cache files go in its cache/ subfolder.
+     *
+     * @param string $path
+     *
+     * @return $this
+     */
+    public function withStoragePath( string $path ) {
+        $this->app->useStoragePath( $path );
 
         return $this;
     }

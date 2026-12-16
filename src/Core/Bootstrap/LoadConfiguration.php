@@ -32,7 +32,7 @@ class LoadConfiguration {
         // we will need to spin through every configuration file and load them all.
         $loadedFromCache = false;
 
-        if ( null !== self::$alwaysUseConfig ) {
+        if ( null !== static::$alwaysUseConfig ) {
             $items = $app->call( self::$alwaysUseConfig );
 
             $loadedFromCache = true;

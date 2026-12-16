@@ -19,16 +19,18 @@
 		"forum": "https://themehybrid.com/board/forums/hybrid-core"
 	},
 	"require": {
-		"php": ">=8.2",
+		"php": ">=8.3",
 		"psr/container": "^1.1.1 || ^2.0.1",
 		"symfony/console": "^7.4.7 || ^8.0.0",
-		"symfony/polyfill-php83": "^1.33",
 		"symfony/polyfill-php84": "^1.33",
 		"symfony/polyfill-php85": "^1.33",
-		"themehybrid/hybrid-contracts": "^2.0",
-		"themehybrid/hybrid-events": "^1.0",
-		"themehybrid/hybrid-filesystem": "^1.0",
-		"themehybrid/hybrid-tools": "^2.0.6"
+		"themehybrid/hybrid-contracts": "^3.0",
+		"themehybrid/hybrid-events": "^2.0",
+		"themehybrid/hybrid-filesystem": "^2.0",
+		"themehybrid/hybrid-tools": "^3.0"
+	},
+	"suggest": {
+		"vlucas/phpdotenv": "Required to load a .env file from the base path (^5.6.1)."
 	},
 	"provide": {
 		"psr/container-implementation": "1.1 || 2.0"
@@ -45,5 +47,8 @@
 	},
 	"config": {
 		"sort-packages": true
+	},
+	"scripts": {
+		"test": "@composer --working-dir=qa test"
 	}
 }

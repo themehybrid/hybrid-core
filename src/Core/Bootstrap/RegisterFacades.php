@@ -20,14 +20,13 @@ class RegisterFacades {
 
         Facade::setFacadeApplication( $app );
 
-        $aliases = $app->make( 'config' )->get( 'app.aliases', [] );
+        $config = $app->make( 'config' );
 
-        // If the application configuration does not define any 'aliases' in `app.php`,
-        // Hybrid Core will be unable to use its default aliases.
-        // Therefore, we need to initialize the default aliases here.
-        if ( count( $aliases ) === 0 ) {
-            $aliases = Facade::defaultAliases()->merge( [] )->toArray();
-        }
+        // No 'aliases' key in app.php: use the defaults. An empty list turns them
+        // off; aliases from discovered packages are still merged below.
+        $aliases = $config->has( 'app.aliases' )
+            ? (array) $config->get( 'app.aliases' )
+            : Facade::defaultAliases()->toArray();
 
         $aliases = array_merge(
             $aliases,

@@ -2,7 +2,6 @@
 
 namespace Hybrid\Core;
 
-use Exception;
 use Hybrid\Filesystem\Filesystem;
 use Hybrid\Tools\Collection;
 use Hybrid\Tools\Env;
@@ -39,7 +38,7 @@ class PackageManifest {
     /**
      * The loaded manifest array.
      *
-     * @var array
+     * @var array|null
      */
     public $manifest;
 
@@ -86,7 +85,31 @@ class PackageManifest {
         return ( new Collection( $this->getManifest() ) )
             ->flatMap( fn( $configuration ) => (array) ( $configuration[ $key ] ?? [] ) )
             ->filter()
+            ->map( fn( $class ) => $this->scoped( $class ) )
             ->all();
+    }
+
+    /**
+     * Add this copy's scoped prefix to a discovered class name.
+     *
+     * php-scoper prefixes PHP code but not the class names packages list in
+     * installed.json. A name stays as written when no prefixed class exists, as
+     * for a namespace the scoper was told to leave alone.
+     *
+     * @param mixed $class
+     *
+     * @return mixed
+     */
+    protected function scoped( $class ) {
+        // Count segments: php-scoper rewrites a class-like suffix literal, so substr() on one breaks.
+        $prefix = implode( '\\', array_slice( explode( '\\', static::class ), 0, -3 ) );
+        $prefix = '' === $prefix ? '' : $prefix . '\\';
+
+        if ( '' === $prefix || ! is_string( $class ) || str_starts_with( $class, $prefix ) ) {
+            return $class;
+        }
+
+        return class_exists( $prefix . $class ) ? $prefix . $class : $class;
     }
 
     /**
@@ -101,6 +124,10 @@ class PackageManifest {
 
         if ( ! is_file( $this->manifestPath ) ) {
             $this->build();
+
+            if ( ! is_null( $this->manifest ) ) {
+                return $this->manifest;
+            }
         }
 
         return $this->manifest = is_file( $this->manifestPath )
@@ -129,8 +156,8 @@ class PackageManifest {
         } )->each( function ( $configuration ) use ( &$ignore ) {
             $ignore = array_merge( $ignore, $configuration['dont-discover'] ?? [] );
         } )->reject( function ( $configuration, $package ) use ( $ignore, $ignoreAll ) {
-            return $ignoreAll || in_array( $package, $ignore );
-        } )->filter()->all() );
+            return $ignoreAll || in_array( $package, $ignore ) || empty( $configuration );
+        } )->all() );
     }
 
     /**
@@ -165,12 +192,13 @@ class PackageManifest {
      * @param array $manifest
      *
      * @return void
-     *
-     * @throws \Exception
      */
     protected function write( array $manifest ) {
-        if ( ! is_writable( $dirname = dirname( $this->manifestPath ) ) ) {
-            throw new Exception( "The {$dirname} directory must be present and writable." );
+        // No writable folder: keep the manifest for this request only.
+        if ( ! is_writable( dirname( $this->manifestPath ) ) ) {
+            $this->manifest = $manifest;
+
+            return;
         }
 
         $this->files->replace(

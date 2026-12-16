@@ -17,8 +17,6 @@
 namespace Hybrid;
 
 use Hybrid\Container\Container;
-use Hybrid\Core\Mix;
-use Hybrid\Tools\HtmlString;
 
 if ( ! function_exists( __NAMESPACE__ . '\\app' ) ) {
     /**
@@ -149,20 +147,6 @@ if ( ! function_exists( __NAMESPACE__ . '\\config_path' ) ) {
     }
 }
 
-if ( ! function_exists( __NAMESPACE__ . '\\mix' ) ) {
-    /**
-     * Get the path to a versioned Mix file.
-     *
-     * @param string $path
-     * @param string $manifestDirectory
-     *
-     * @throws \Exception
-     */
-    function mix( $path, $manifestDirectory = '' ): HtmlString|string {
-        return app( Mix::class )( ...func_get_args() );
-    }
-}
-
 if ( ! function_exists( __NAMESPACE__ . '\\public_path' ) ) {
     /**
      * Get the path to the public folder.
@@ -188,6 +172,67 @@ if ( ! function_exists( __NAMESPACE__ . '\\resolve' ) ) {
      */
     function resolve( $name, array $parameters = [] ) {
         return app( $name, $parameters );
+    }
+}
+
+if ( ! function_exists( __NAMESPACE__ . '\\report' ) ) {
+    /**
+     * Report an exception to the bound exception handler.
+     *
+     * @param \Throwable|string $exception
+     */
+    function report( $exception ): void {
+        if ( is_string( $exception ) ) {
+            $exception = new \Exception( $exception );
+        }
+
+        // Without withExceptions() no handler is bound; log the way WordPress would.
+        if ( ! app()->bound( \Hybrid\Contracts\Debug\ExceptionHandler::class ) ) {
+            error_log( (string) $exception );
+
+            return;
+        }
+
+        app( \Hybrid\Contracts\Debug\ExceptionHandler::class )->report( $exception );
+    }
+}
+
+if ( ! function_exists( __NAMESPACE__ . '\\rescue' ) ) {
+    /**
+     * Catch a potential exception and return a default value.
+     *
+     * @template TValue
+     * @template TFallback
+     *
+     * @param callable(): TValue                          $callback
+     * @param (callable(\Throwable): TFallback)|TFallback $rescue
+     * @param bool|callable(\Throwable): bool             $report
+     *
+     * @return TValue|TFallback
+     */
+    function rescue( callable $callback, $rescue = null, $report = true ) {
+        try {
+            return $callback();
+        } catch ( \Throwable $e ) {
+            if ( \Hybrid\Tools\value( $report, $e ) ) {
+                report( $e );
+            }
+
+            return \Hybrid\Tools\value( $rescue, $e );
+        }
+    }
+}
+
+if ( ! function_exists( __NAMESPACE__ . '\\database_path' ) ) {
+    /**
+     * Get the path to the database folder.
+     *
+     * @param string $path
+     *
+     * @return string
+     */
+    function database_path( $path = '' ) {
+        return app()->databasePath( $path );
     }
 }
 

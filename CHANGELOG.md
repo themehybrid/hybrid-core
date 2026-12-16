@@ -2,6 +2,259 @@
 
 You can see the changes made via the [commit log](https://github.com/themehybrid/hybrid-core/commits/master) for the latest release.
 
+## [8.0.0-alpha.1] - 2026-12-16
+
+### Breaking
+
+- **PHP 8.3 is the minimum version.**
+  - **You'll notice:** Composer refuses to install on PHP 8.2.
+  - **Fix:** run PHP 8.3 or newer.
+  - **Why:** Laravel 13, which this release tracks, requires PHP 8.3.
+- **WordPress 7.2 is the minimum version.**
+  - **You'll notice:** nothing changes on 7.2. Older versions are no longer
+    tested.
+  - **Fix:** update WordPress to 7.2 or newer.
+  - **Why:** the Hybrid packages now test on WordPress 7.2 only.
+- **A nullable class parameter with a default is no longer built when the
+  class is not bound.**
+  - **You'll notice:** `$app->call( fn( ?Foo $foo = null ) => ... )` now
+    passes `null` where it used to pass a new `Foo`.
+  - **Fix:** bind `Foo` in the container, or drop the `= null` default.
+  - **Why:** Laravel 13 respects the default you wrote.
+- **`Container::resolveFromAttribute()` takes the parameter as a second
+  argument.**
+  - **You'll notice:** a call with one argument throws `ArgumentCountError`; a
+    subclass that overrides it with one parameter is a fatal error ("must be
+    compatible").
+  - **Fix:** accept and pass `ReflectionParameter $parameter`.
+  - **Why:** contextual attributes can now see the parameter they fill.
+- **A circular alias throws a `LogicException`.**
+  - **You'll notice:** `alias( 'a', 'b' )` plus `alias( 'b', 'a' )` throws
+    "Circular alias reference for [a]." when resolved.
+  - **Fix:** remove one of the two aliases.
+  - **Why:** it used to recurse until PHP crashed.
+- **`new Application()` needs a base path and no longer boots.**
+  - **You'll notice:** `new Application()` or `new Application( '' )` throws
+    `InvalidArgumentException` ("Hybrid Core needs a base path"). With a path,
+    nothing is loaded: config, facades and providers stay unregistered, and
+    `$app->isBooted()` is false. The `wp-content/hybrid-core` default and the
+    `$bootstrap` argument are gone.
+  - **Fix:** pass the base path, then call `$app->bootstrap()` once, on the hook
+    where you want Hybrid Core to start:
+    `$app = Application::configure( $path )->create(); $app->bootstrap();`
+  - **Why:** the constructor booted as a side effect, before the caller could
+    set storage or config paths, and guessed a folder under `wp-content` that
+    a plugin or theme may not be allowed to write to.
+- **`boot()` before `bootstrap()` throws a `RuntimeException`.**
+  - **You'll notice:** "Call bootstrap() before boot(); it loads config and
+    registers providers."
+  - **Fix:** call `bootstrap()`; it boots the providers as its last step.
+  - **Why:** booting without config and providers left an app that looked
+    ready but had nothing registered.
+- **Cache files moved from `<base>/bootstrap/cache/` to `<storage>/cache/`.**
+  - **You'll notice:** `services.php`, `packages.php`, `config.php` and
+    `events.php` are written under the storage path, and no `bootstrap/cache`
+    folder is created under the base path. Files left in the old folder are
+    no longer read.
+  - **Fix:** nothing, unless you ship or clear those files by path: point that
+    at `$app->storagePath( 'cache' )`. The `HYBRID_CORE_*_CACHE` environment
+    overrides still win.
+  - **Why:** a theme or plugin folder is often read-only on a live site, and
+    an update replaces it. The storage folder is outside it.
+- **The default storage folder is `wp-content/cache/hybrid-core/themes/<folder>` or `.../plugins/<folder>`.**
+  - **You'll notice:** `<folder>` is the name of the base path's folder, under
+    `themes/` when the base path is in the theme root and `plugins/` when it is
+    in `WP_PLUGIN_DIR`; anything else uses `cache/hybrid-core/<folder>`. Before,
+    storage defaulted to `<base>/storage`. Files left in the old folder are no
+    longer read. Without `WP_CONTENT_DIR` the default stays `<base>/storage`.
+  - **Fix:** nothing, unless you read the old folder by path. Delete it when you
+    no longer need it. `withStoragePath()`, `useStoragePath()` and
+    `HYBRID_CORE_STORAGE_PATH` still win. See "Upgrading" below.
+  - **Why:** the theme or plugin folder is often read-only, and every update
+    replaces it, so caches were lost or never written.
+- **Laravel Mix support is removed.**
+  - **You'll notice:** `Hybrid\mix()`, `Hybrid\Core\Mix`,
+    `Hybrid\Core\MixFileNotFoundException` and
+    `Hybrid\Core\MixManifestNotFoundException` no longer exist, and the
+    container no longer binds `Mix`. A call to `mix()` is a fatal error.
+  - **Fix:** build assets with wp-scripts and load them with hybrid-assets.
+  - **Why:** Hybrid projects build with wp-scripts. Vite support is planned.
+- **Maintenance mode is removed.**
+  - **You'll notice:** `Application::maintenanceMode()` and
+    `isDownForMaintenance()` no longer exist, on the class or the contract.
+  - **Fix:** use WordPress core maintenance (the `.maintenance` file in the
+    WordPress root, which core writes during updates).
+  - **Why:** WordPress checks that file in `wp-settings.php` before any plugin
+    or theme loads and stops the request, so Hybrid code never runs while the
+    site is down. WP-CLI ignores the file. A Hybrid flag had nothing to do.
+- **`Application::configure()` no longer guesses the base path from Composer.**
+  - **You'll notice:** `Application::configure()` with no path, and no
+    `HYBRID_CORE_BASE_PATH` set, throws `InvalidArgumentException` ("Hybrid
+    Core needs a base path"). `Application::inferBasePath()` returns `null`
+    instead of the parent folder of the first registered Composer loader.
+  - **Fix:** pass the base path to `configure()`, or set
+    `HYBRID_CORE_BASE_PATH`.
+  - **Why:** in WordPress the first registered loader belongs to whichever
+    plugin or theme loaded first, so the guess could point at another
+    package's folder.
+- **`'aliases' => []` in `app.php` turns the default facade aliases off.**
+  - **You'll notice:** with an empty list, `Config`, `Str`, `Arr` and the other
+    default aliases are not registered. Before, an empty list was treated like
+    a missing key and the defaults were registered anyway.
+  - **Fix:** to keep the defaults, remove the `aliases` key instead of leaving
+    it empty. Aliases from discovered packages are merged in either case.
+  - **Why:** an empty list was the only way to ask for no global aliases, and
+    it did nothing.
+- **A `.env` file is loaded only when `vlucas/phpdotenv` is installed.**
+  - **You'll notice:** hybrid-tools 3.0 no longer installs phpdotenv. Without
+    it, values in the base path's `.env` file are not set; `env()` and
+    `Env::get()` still read the server environment.
+  - **Fix:** `composer require vlucas/phpdotenv` if you use a `.env` file. It
+    is listed under `suggest`.
+  - **Why:** few themes or plugins use a `.env` file, and the library ships in
+    every scoped copy.
+
+### Added
+
+- Exception pages through WordPress. Set `app.exception_renderer` to `wordpress`
+  and `Hybrid\Core\Exceptions\Handler::render()` ends the request with `wp_die()`
+  and status 500 instead of rethrowing. `Hybrid\Core\Exceptions\WordPressRenderer`
+  shows a generic message; the exception class, message, file, line and trace
+  appear, HTML-escaped, only when `WP_DEBUG` and `WP_DEBUG_DISPLAY` are both on.
+  Bind `Hybrid\Contracts\Core\ExceptionRenderer` to use your own renderer; you
+  must escape its output. Hybrid Core does not call the handler by itself. Bind
+  it with `ApplicationBuilder::withExceptions()` and call `render()` from your
+  own `catch` block.
+- `ApplicationBuilder::withEvents()` turns on event listener discovery, which
+  lives in hybrid-events (`Hybrid\Events\Discovery\EventServiceProvider`).
+  Discovery is off by default: `Application::configure()` does not call
+  `withEvents()`. `withEvents()` registers the provider,
+  `withEvents( [ $folder ] )` sets the folders to scan and
+  `withEvents( false )` registers it with discovery off. The result is cached
+  in `<storage>/cache/events.php` (`Application::getCachedEventsPath()`).
+  Discovery also needs `symfony/finder`, which hybrid-events suggests. See the
+  hybrid-events README for the setup, the opt-out contract and troubleshooting.
+- `Application::databasePath()`, `Application::useDatabasePath()` and the `Hybrid\database_path()` helper. The folder defaults to `<base>/database`. `useDatabasePath()` changes it. hybrid-database reads migrations from it and hybrid-console's migration generators write there.
+- `Hybrid\rescue()` runs a callback and returns a fallback when it throws. It reports the exception unless you pass `false` as the third argument. hybrid-redis uses it.
+- `Hybrid\report()` hands an exception to the bound `Hybrid\Contracts\Debug\ExceptionHandler`. With none bound (no `withExceptions()` call), it writes the exception to PHP's `error_log()`, which WordPress sends to `wp-content/debug.log` when `WP_DEBUG_LOG` is on.
+- `Facade::isFake()` says whether a test fake (`Hybrid\Tools\Testing\Fakes\Fake`) replaced the facade root. `Bus::fake()` and the other fakes use it.
+- `Hybrid\Core\Exceptions\Handler`, a report-only exception handler. It logs through the `log` service, or PHP's error log when none is bound, and skips `ShouldntReport` exceptions. `ApplicationBuilder::withExceptions()` bound this class before it existed. Queue workers use it when the app binds no handler.
+- `ApplicationBuilder::withConfigPath()` and `withStoragePath()` set the config
+  and storage folders before the app is bootstrapped:
+  `Application::configure( $path )->withStoragePath( $dir )->create()`
+- `Application::writableStoragePath()` returns the storage path when it can be
+  written, else `null`. It does not try another folder, and nothing is written
+  to the uploads folder.
+- Boot deletes the cached `cache/*.php` files when the active stylesheet is not
+  the one named in `cache/.stylesheet`, then writes the marker. Child themes of
+  one parent share its storage folder, and a switch left the old child's
+  providers in the cached service and package manifests. The check runs before
+  config loads, so a stale `cache/config.php` is never read.
+- add the `BindWhen` container attribute, which binds an interface when a
+  condition holds (closures in attribute arguments need PHP 8.5)
+- `Application::$applicationBuilder` names the builder class
+  `Application::configure()` uses, so a subclass can swap it
+- `Application::environment()` accepts enums
+- the `Log` attribute accepts a `name`; the `Cache` attribute accepts `memo`;
+  `Cache`, `Log` and `Storage` accept enums
+- `Hybrid\Core\Bootstrap\HandleExceptions` reports your project's own
+  uncaught exceptions and fatal errors to the `log` binding. It is off until you
+  call `ApplicationBuilder::withExceptions()`, which binds
+  `Hybrid\Core\Exceptions\Handler` as the exception handler and starts
+  `HandleExceptions` after the config loads (at once when the app is already
+  bootstrapped; calling it twice installs one handler). Without
+  `withExceptions()`, Hybrid Core installs no handler and WordPress handles
+  every error. Reports go through the exception handler's `report()`, so
+  `shouldReport()`, `ShouldntReport` and `withExceptions()` report callbacks
+  apply. It does nothing when `log` is not bound. An error counts as yours when the file it
+  was thrown in is inside the app base path; for an error thrown in WordPress
+  core, the first file in the trace outside core decides. The exception then
+  goes on to the previous exception handler, or is rethrown, so WordPress's
+  critical error page, recovery mode and `debug.log` work as before. Warnings,
+  notices and deprecations stay with WordPress.
+- `app.report_errors` in `config/app.php`. Set it to `false` to turn error
+  reporting off.
+- The log's shared context gets `hybrid_uncaught => true` while each report is
+  written, and loses it afterwards.
+  The hybrid-log `sentry` driver uses it to skip entries wp-sentry already
+  captured.
+
+### Changed
+
+- sync with https://github.com/laravel/framework/releases/tag/v13.45.0
+- requires hybrid-contracts ^3.0, hybrid-events ^2.0, hybrid-filesystem ^2.0
+  and hybrid-tools ^3.0
+- a read-only storage folder no longer stops the app and writes no warning.
+  The service and package manifests stay in memory for the request, real-time
+  facades and Blade use the system temp folder, and the emergency log goes to
+  PHP's `error_log`. Before, `bootstrap()` threw "The ... directory must be
+  present and writable."
+- the storage folder holds `cache/` (`services.php`, `packages.php`,
+  `config.php`, `events.php`, `facade-<sha1>.php` and the `.stylesheet`
+  marker), `views/`, `logs/` and `failed-jobs.json`. There is no
+  `framework/` folder.
+- the storage bootstrapper only creates cache folders that are missing, and
+  only under `writableStoragePath()`. A folder named by a
+  `HYBRID_CORE_*_CACHE` override outside it is not created; the cache file is
+  written there only if the folder already exists and is writable. Other users
+  of `storagePath()`, such as log files, still use the storage path.
+
+### Removed
+
+- Laravel Mix: `Hybrid\mix()`, `Hybrid\Core\Mix` and its two exception
+  classes. See Breaking.
+- remove `symfony/polyfill-php83`, which PHP 8.3, the minimum version, makes
+  redundant
+
+### Fixed
+
+- `withExceptions( fn( $e ) => $e->reportable( ... ) )` and `->report( ... )`
+  no longer fail with "Call to undefined method Handler::reportable()".
+  `Hybrid\Core\Exceptions\Handler::reportable()` registers the callback; it
+  runs for exceptions matching its first parameter's type, and returning
+  `false` or calling `->stop()` keeps the exception out of the log.
+- A scoped copy (one built with php-scoper) no longer fatals on a discovered
+  provider. php-scoper prefixes PHP code but not the provider and alias names
+  packages list under `extra.hybrid-core` in `installed.json`, so discovery
+  returned names such as `Vendor\Package\Providers\PackageServiceProvider`
+  that do not exist in the copy. `PackageManifest` now adds the copy's prefix
+  to a discovered name when the prefixed class exists.
+- `Application::getNamespace()` no longer emits a PHP warning when the base
+  path has no `composer.json`, as in most themes and plugins. It throws its
+  usual "Unable to detect application namespace." exception.
+- Helper calls inside `Hybrid\Core` no longer fail with "Call to undefined
+  function Hybrid\Core\...()". Each call now imports its helper:
+  - `Application::getNamespace()` calls `data_get()`. Blade calls this method
+    to look for class components.
+  - `EnvironmentDetector` calls `head()` when it reads an `--env=` argument.
+  - `AliasLoader` calls `class_basename()` and `storage_path()` for real-time
+    facades.
+  - `ServiceProvider::addProviderToBootstrapFile()` calls `app()` when no path
+    is given.
+- Real-time facades (`Facades\...` classes) work again. `AliasLoader` reads
+  `src/Core/stubs/facade.stub` to write the facade class, and that file was
+  missing, so the class was never defined.
+- Real-time facade classes are written to `<storage>/cache/facade-<sha1>.php`.
+  The folder is created when missing. When storage is not writable, the class
+  is written to a fresh `tempnam()` file, loaded and deleted, so a file planted
+  in the shared temp folder is never run. Before, a `RuntimeException` named
+  the folder to make writable.
+
+### Upgrading
+
+For theme and plugin authors moving to 8.0:
+
+- A storage path set with `useStoragePath()` or `withStoragePath()` still
+  works. Without one, storage goes to
+  `wp-content/cache/hybrid-core/themes/<folder>` or `.../plugins/<folder>`.
+- hybrid-assets is found through Composer package discovery. A
+  `register( \Hybrid\Assets\AssetsServiceProvider::class )` call still works
+  and does not register it twice.
+- Remove `setManifestDirectory()` calls.
+- Replace `mix()` calls with hybrid-assets.
+- Delete the old storage folders (`<base>/storage` and `<base>/bootstrap/cache`).
+  Hybrid Core no longer reads them.
+
 ## [7.0.6] - 2026-10-22
 
 ### Breaking

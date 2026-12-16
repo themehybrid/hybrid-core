@@ -2,6 +2,9 @@
 
 namespace Hybrid\Core;
 
+use function Hybrid\app;
+use function Hybrid\Tools\class_basename;
+
 class AliasLoader {
     /**
      * The array of class aliases.
@@ -27,7 +30,7 @@ class AliasLoader {
     /**
      * The singleton instance of the loader.
      *
-     * @var \Hybrid\Core\AliasLoader
+     * @var \Hybrid\Core\AliasLoader|null
      */
     protected static $instance;
 
@@ -88,7 +91,25 @@ class AliasLoader {
      * @return void
      */
     protected function loadFacade( $alias ) {
-        require $this->ensureFacadeExists( $alias );
+        if ( app()->writableStoragePath() ) {
+            require $this->ensureFacadeExists( $alias );
+
+            return;
+        }
+
+        // Read-only storage: never reuse a file in the shared temp folder, where
+        // another local user could plant one. tempnam() creates a fresh file.
+        $path = tempnam( sys_get_temp_dir(), 'hybrid-facade-' );
+
+        file_put_contents( $path, $this->formatFacadeStub(
+            $alias, file_get_contents( __DIR__ . '/stubs/facade.stub' )
+        ) );
+
+        try {
+            require $path;
+        } finally {
+            @unlink( $path );
+        }
     }
 
     /**
@@ -99,8 +120,14 @@ class AliasLoader {
      * @return string
      */
     protected function ensureFacadeExists( $alias ) {
-        if ( is_file( $path = storage_path( 'framework/cache/facade-' . sha1( $alias ) . '.php' ) ) ) {
+        $path = app()->storagePath( 'cache/facade-' . sha1( $alias ) . '.php' );
+
+        if ( is_file( $path ) ) {
             return $path;
+        }
+
+        if ( ! is_dir( dirname( $path ) ) ) {
+            mkdir( dirname( $path ), 0755, true );
         }
 
         $stub = $this->formatFacadeStub(

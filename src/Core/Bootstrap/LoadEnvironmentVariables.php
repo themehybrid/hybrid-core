@@ -18,7 +18,9 @@ class LoadEnvironmentVariables {
      * @return void
      */
     public function bootstrap( Application $app ) {
-        if ( $app->configurationIsCached() ) {
+        // vlucas/phpdotenv is optional: without it no .env file is read, and
+        // Env reads the server environment directly.
+        if ( $app->configurationIsCached() || ! $this->dotenvAvailable() ) {
             return;
         }
 
@@ -37,6 +39,13 @@ class LoadEnvironmentVariables {
         } catch ( InvalidFileException $e ) {
             $this->writeErrorAndDie( $e );
         }
+    }
+
+    /**
+     * Determine if vlucas/phpdotenv is installed.
+     */
+    protected function dotenvAvailable(): bool {
+        return class_exists( Dotenv::class );
     }
 
     /**

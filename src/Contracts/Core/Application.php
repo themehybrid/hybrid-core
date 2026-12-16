@@ -69,7 +69,7 @@ interface Application extends Container {
     /**
      * Get or check the current application environment.
      *
-     * @param string|array ...$environments
+     * @param \UnitEnum|string|array ...$environments
      *
      * @return string|bool
      */
@@ -95,20 +95,6 @@ interface Application extends Container {
      * @return bool
      */
     public function hasDebugModeEnabled();
-
-    /**
-     * Get an instance of the maintenance mode manager implementation.
-     *
-     * @return \Hybrid\Contracts\MaintenanceMode
-     */
-    public function maintenanceMode();
-
-    /**
-     * Determine if the application is currently down for maintenance.
-     *
-     * @return bool
-     */
-    public function isDownForMaintenance();
 
     /**
      * Register all of the configured providers.

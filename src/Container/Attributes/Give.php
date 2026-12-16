@@ -11,8 +11,8 @@ class Give implements ContextualAttribute {
     /**
      * Provide a concrete class implementation for dependency injection.
      *
-     * @param string     $class
-     * @param array|null $params
+     * @param string $class
+     * @param array  $params
      */
     public function __construct(
         public string $class,

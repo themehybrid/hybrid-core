@@ -3,13 +3,11 @@
 namespace Hybrid\Core;
 
 use Closure;
-use Composer\Autoload\ClassLoader;
 use Hybrid\Container\Container;
 use Hybrid\Contracts\Bootable;
 use Hybrid\Contracts\Core\Application as ApplicationContract;
 use Hybrid\Contracts\Core\CachesConfiguration;
 use Hybrid\Contracts\Filesystem\Factory;
-use Hybrid\Contracts\MaintenanceMode as MaintenanceModeContract;
 use Hybrid\Core\Bootstrap\BootProviders;
 use Hybrid\Core\Bootstrap\GenerateStorageStructures;
 use Hybrid\Core\Bootstrap\LoadConfiguration;
@@ -28,9 +26,12 @@ use Hybrid\Tools\Config\Repository;
 use Hybrid\Tools\Env;
 use Hybrid\Tools\Str;
 use Hybrid\Tools\Traits\Macroable;
+use InvalidArgumentException;
 use Psr\Container\ContainerInterface;
 use RuntimeException;
 use function Hybrid\Filesystem\join_paths;
+use function Hybrid\Tools\data_get;
+use function Hybrid\Tools\enum_value;
 use function Hybrid\Tools\value;
 
 /**
@@ -43,7 +44,7 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
     /**
      * The Hybrid Core framework version.
      */
-    const VERSION = '7.0.6';
+    const VERSION = '8.0.0-alpha.1';
 
     /**
      * The base path for the Hybrid Core installation.
@@ -151,11 +152,25 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
     protected $storagePath;
 
     /**
+     * The writable storage folder, once resolved: a path, or false for none.
+     *
+     * @var string|false|null
+     */
+    protected $writableStoragePath = null;
+
+    /**
      * The custom resources path defined by the developer.
      *
      * @var string
      */
     protected $resourcesPath;
+
+    /**
+     * The custom database path defined by the developer.
+     *
+     * @var string
+     */
+    protected $databasePath;
 
     /**
      * The custom environment path defined by the developer.
@@ -181,7 +196,7 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
     /**
      * The application namespace.
      *
-     * @var string
+     * @var string|null
      */
     protected $namespace;
 
@@ -200,15 +215,22 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
     protected $absoluteCachePathPrefixes = [ '/', '\\' ];
 
     /**
+     * The application builder class.
+     *
+     * @var class-string<Configuration\ApplicationBuilder>
+     */
+    protected static string $applicationBuilder = Configuration\ApplicationBuilder::class;
+
+    /**
      * The bootstrap classes for the application.
      *
      * @var array<string>
      */
     protected $bootstrappers = [
         LoadEnvironmentVariables::class,
-        LoadConfiguration::class,
+        // Before config: a theme switch must delete cache/config.php before it is read.
         GenerateStorageStructures::class,
-        // HandleExceptions::class,
+        LoadConfiguration::class,
         RegisterFacades::class,
         RegisterProviders::class,
         BootProviders::class,
@@ -217,29 +239,23 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
     /**
      * Create a new Hybrid Core application instance.
      *
+     * Builds the container only. Call bootstrap() to load config, register
+     * and boot providers.
+     *
      * @param string|null $basePath
+     *
+     * @throws \InvalidArgumentException When no base path is given.
      */
-    public function __construct( $basePath = null, $bootstrap = true ) {
-        if ( ! $basePath && defined( 'WP_CONTENT_DIR' ) ) {
-            $basePath = WP_CONTENT_DIR . '/hybrid-core';
+    public function __construct( ?string $basePath = null ) {
+        if ( null === $basePath || '' === $basePath ) {
+            throw new InvalidArgumentException( 'Hybrid Core needs a base path. Pass it to new Application( $path ) or Application::configure( $path ).' );
         }
 
-        if ( $basePath ) {
-            $this->setBasePath( $basePath );
-        }
+        $this->setBasePath( $basePath );
 
         $this->registerBaseBindings();
         $this->registerBaseServiceProviders();
         $this->registerCoreContainerAliases();
-
-        /*
-         * These bootstrappers load configuration, detect the application environment,
-         * and perform other tasks that need to be done before the boot().
-         * Typically, these classes handle internal Hybrid Core configuration that you do not need to worry about.
-         */
-        if ( $bootstrap ) {
-            $this->bootstrap();
-        }
     }
 
     /**
@@ -255,25 +271,21 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
             default => static::inferBasePath(),
         };
 
-        return ( new Configuration\ApplicationBuilder( new static( $basePath ) ) )
-            ->withEvents()
+        // Event discovery stays off until the theme or plugin calls withEvents().
+        return ( new static::$applicationBuilder( new static( $basePath ) ) )
             ->withProviders();
     }
 
     /**
-     * Infer the application's base directory from the environment.
+     * Get the base directory from HYBRID_CORE_BASE_PATH, or null when it is not set.
      *
-     * @return string
+     * Composer loaders are not consulted: in WordPress the first registered
+     * loader belongs to whichever plugin or theme loaded first.
+     *
+     * @return string|null
      */
     public static function inferBasePath() {
-        return match ( true ) {
-            isset( $_ENV['HYBRID_CORE_BASE_PATH'] ) => $_ENV['HYBRID_CORE_BASE_PATH'],
-            isset( $_SERVER['HYBRID_CORE_BASE_PATH'] ) => $_SERVER['HYBRID_CORE_BASE_PATH'],
-            default => dirname( array_values( array_filter(
-                array_keys( ClassLoader::getRegisteredLoaders() ),
-                fn( $path ) => ! str_starts_with( $path, 'phar://' )
-            ) )[0] ),
-        };
+        return $_ENV['HYBRID_CORE_BASE_PATH'] ?? $_SERVER['HYBRID_CORE_BASE_PATH'] ?? null;
     }
 
     /**
@@ -296,7 +308,6 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
         $this->instance( 'app', $this );
 
         $this->instance( Container::class, $this );
-        $this->singleton( Mix::class );
 
         $this->singleton( PackageManifest::class, fn() => new PackageManifest(
             new Filesystem, $this->basePath(), $this->getCachedPackagesPath()
@@ -406,6 +417,7 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
         $this->instance( 'path.public', $this->publicPath() );
         $this->instance( 'path.resources', $this->resourcePath() );
         $this->instance( 'path.storage', $this->storagePath() );
+        $this->instance( 'path.database', $this->databasePath() );
 
         $this->useBootstrapPath( value( fn() => is_dir( $directory = $this->basePath( '.hybrid-core' ) )
                 ? $directory
@@ -552,7 +564,7 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
             return $this->joinPaths( $this->storagePath ?: $_SERVER['HYBRID_CORE_STORAGE_PATH'], $path );
         }
 
-        return $this->joinPaths( $this->storagePath ?: $this->basePath( 'storage' ), $path );
+        return $this->joinPaths( $this->storagePath ?: $this->defaultStoragePath(), $path );
     }
 
     /**
@@ -563,11 +575,78 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
      * @return $this
      */
     public function useStoragePath( $path ) {
-        $this->storagePath = $path;
+        $this->storagePath         = $path;
+        $this->writableStoragePath = null;
 
         $this->instance( 'path.storage', $path );
 
         return $this;
+    }
+
+    /**
+     * Get the storage folder when Hybrid Core can write to it, else null.
+     *
+     * Writers skip their file when this is null; cache manifests then stay in
+     * memory for the request. Checks the file system once per instance and
+     * creates nothing.
+     */
+    public function writableStoragePath(): ?string {
+        if ( null !== $this->writableStoragePath ) {
+            return $this->writableStoragePath ?: null;
+        }
+
+        $storage = $this->storagePath();
+
+        $this->writableStoragePath = $this->isWritablePath( $storage ) ? $storage : false;
+
+        return $this->writableStoragePath ?: null;
+    }
+
+    /**
+     * Get the storage folder used when none is set.
+     *
+     * Runtime files go to wp-content/cache/hybrid-core/<project folder>: the
+     * project folder is often read-only and an update replaces it.
+     */
+    protected function defaultStoragePath(): string {
+        if ( ! defined( 'WP_CONTENT_DIR' ) ) {
+            return $this->basePath( 'storage' );
+        }
+
+        // themes/ or plugins/ keeps a theme and a plugin with the same folder name apart.
+        $base = str_replace( '\\', '/', $this->basePath() );
+        $type = '';
+
+        foreach ( [
+            'themes/'  => function_exists( 'get_theme_root' ) ? get_theme_root() : null,
+            'plugins/' => defined( 'WP_PLUGIN_DIR' ) ? WP_PLUGIN_DIR : null,
+        ] as $prefix => $root ) {
+            if ( $root && str_starts_with( $base, rtrim( str_replace( '\\', '/', $root ), '/' ) . '/' ) ) {
+                $type = $prefix;
+                break;
+            }
+        }
+
+        return $this->joinPaths( WP_CONTENT_DIR, 'cache/hybrid-core/' . $type . basename( $this->basePath() ) );
+    }
+
+    /**
+     * Determine if a folder is writable, or could be created by a writable parent.
+     *
+     * @param string $path
+     */
+    protected function isWritablePath( string $path ): bool {
+        while ( ! file_exists( $path ) ) {
+            $parent = dirname( $path );
+
+            if ( $parent === $path ) {
+                return false;
+            }
+
+            $path = $parent;
+        }
+
+        return is_dir( $path ) && is_writable( $path );
     }
 
     /**
@@ -592,6 +671,32 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
         $this->resourcesPath = $path;
 
         $this->instance( 'path.resources', $path );
+
+        return $this;
+    }
+
+    /**
+     * Get the path to the database directory (migrations, seeders, factories).
+     *
+     * @param string $path
+     *
+     * @return string
+     */
+    public function databasePath( $path = '' ) {
+        return $this->joinPaths( $this->databasePath ?: $this->basePath( 'database' ), $path );
+    }
+
+    /**
+     * Set the database directory.
+     *
+     * @param string $path
+     *
+     * @return $this
+     */
+    public function useDatabasePath( $path ) {
+        $this->databasePath = $path;
+
+        $this->instance( 'path.database', $path );
 
         return $this;
     }
@@ -684,15 +789,15 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
     /**
      * Get or check the current application environment.
      *
-     * @param string|array ...$environments
+     * @param \UnitEnum|string|array ...$environments
      *
      * @return string|bool
      */
     public function environment( ...$environments ) {
-        if ( count( $environments ) > 0 ) {
-            $patterns = is_array( $environments[0] ) ? $environments[0] : $environments;
+        if ( $environments !== [] ) {
+            $patterns = is_array($environments[0]) ? $environments[0] : $environments;
 
-            return Str::is( $patterns, $this['env'] );
+            return Str::is(array_map(enum_value(...), $patterns), $this['env']);
         }
 
         return $this['env'];
@@ -1057,6 +1162,10 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
             return;
         }
 
+        if ( ! $this->hasBeenBootstrapped() ) {
+            throw new RuntimeException( 'Call bootstrap() before boot(); it loads config and registers providers.' );
+        }
+
         // Once the application has booted we will also fire some "booted" callbacks
         // for any listeners that need to do work after this initial booting gets
         // finished. This is useful when ordering the boot-up processes we run.
@@ -1249,7 +1358,9 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
      */
     protected function normalizeCachePath( $key, $default ) {
         if ( is_null( $env = Env::get( $key ) ) ) {
-            return $this->bootstrapPath( $default );
+            $root = $this->writableStoragePath();
+
+            return null === $root ? $this->storagePath( $default ) : $this->joinPaths( $root, $default );
         }
 
         return Str::startsWith( $env, $this->absoluteCachePathPrefixes )
@@ -1268,24 +1379,6 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
         $this->absoluteCachePathPrefixes[] = $prefix;
 
         return $this;
-    }
-
-    /**
-     * Get an instance of the maintenance mode manager implementation.
-     *
-     * @return \Hybrid\Contracts\MaintenanceMode
-     */
-    public function maintenanceMode() {
-        return $this->make( MaintenanceModeContract::class );
-    }
-
-    /**
-     * Determine if the application is currently down for maintenance.
-     *
-     * @return bool
-     */
-    public function isDownForMaintenance() {
-        return $this->maintenanceMode()->active();
     }
 
     /**
@@ -1529,7 +1622,9 @@ class Application extends Container implements ApplicationContract, Bootable, Ca
             return $this->namespace;
         }
 
-        $composer = json_decode( file_get_contents( $this->basePath( 'composer.json' ) ), true );
+        // Themes and plugins often ship without a composer.json.
+        $file     = $this->basePath( 'composer.json' );
+        $composer = is_file( $file ) ? json_decode( file_get_contents( $file ), true ) : [];
 
         foreach ( (array) data_get( $composer, 'autoload.psr-4' ) as $namespace => $path ) {
             foreach ( (array) $path as $pathChoice ) {

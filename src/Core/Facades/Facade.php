@@ -10,6 +10,7 @@ use Hybrid\Tools\Benchmark;
 use Hybrid\Tools\Collection;
 use Hybrid\Tools\Facades\Config;
 use Hybrid\Tools\Str;
+use Hybrid\Tools\Testing\Fakes\Fake;
 use RuntimeException;
 
 abstract class Facade {
@@ -66,6 +67,18 @@ abstract class Facade {
         if ( isset( static::$app ) ) {
             static::$app->instance( static::getFacadeAccessor(), $instance );
         }
+    }
+
+    /**
+     * Determines whether a "fake" has been set as the facade instance.
+     *
+     * @return bool
+     */
+    public static function isFake() {
+        $name = static::getFacadeAccessor();
+
+        return isset( static::$resolvedInstance[ $name ] ) &&
+            static::$resolvedInstance[ $name ] instanceof Fake;
     }
 
     /**

@@ -1,0 +1,29 @@
+{
+	"name": "themehybrid/hybrid-core-qa",
+	"description": "Test suite for hybrid-core. Its own Composer project, so Pest's PHP 8.4 requirement never reaches the package's PHP floor.",
+	"type": "project",
+	"license": "GPL-2.0-or-later",
+	"require-dev": {
+		"alvarodelera/pest-wp-plugin": "^2.0",
+		"pestphp/pest": "^5.0",
+		"themehybrid/hybrid-core": "8.0.x-dev",
+		"vlucas/phpdotenv": "^5.6.1"
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"Hybrid\\Core\\Tests\\": "tests/"
+		}
+	},
+	"config": {
+		"allow-plugins": {
+			"pestphp/pest-plugin": true
+		},
+		"process-timeout": 0,
+		"sort-packages": true
+	},
+	"minimum-stability": "dev",
+	"prefer-stable": true,
+	"scripts": {
+		"test": "pest"
+	}
+}
